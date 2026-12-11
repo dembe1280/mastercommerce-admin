@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MasterCommerce Admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0b1020;
+      color: #f5f7ff;
+    }
+    .layout { display: flex; min-height: 100vh; }
+    aside {
+      width: 230px;
+      padding: 25px 16px;
+      background: #111a30;
+    }
+    .brand { font-size: 21px; font-weight: bold; margin-bottom: 35px; }
+    nav button {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin: 7px 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #b9c4dc;
+      text-align: left;
+      cursor: pointer;
+    }
+    nav button.active, nav button:hover {
+      background: #26385e;
+      color: white;
+    }
+    main { flex: 1; padding: 30px; min-width: 0; }
+    header { display: flex; justify-content: space-between; gap: 15px; align-items: center; }
+    h1 { margin: 0; font-size: 27px; }
+    .muted { color: #9aa8c4; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+      margin-top: 28px;
+    }
+    .card {
+      background: #151f36;
+      border: 1px solid #273653;
+      border-radius: 13px;
+      padding: 20px;
+    }
+    .card small { color: #9aa8c4; }
+    .number { font-size: 30px; font-weight: bold; margin-top: 12px; }
+    .panel { margin-top: 25px; }
+    input {
+      width: 100%;
+      padding: 13px;
+      margin: 8px 0;
+      border: 1px solid #344566;
+      border-radius: 8px;
+      background: #101a2d;
+      color: white;
+    }
+    .primary {
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 8px;
+      background: #5278f5;
+      color: white;
+      cursor: pointer;
+    }
+    .status { margin-top: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media(max-width:650px) {
+      .layout { display: block; }
+      aside { width: 100%; }
+      nav { display: flex; overflow-x: auto; }
+      nav button { min-width: max-content; }
+      main { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">MasterCommerce</div>
+    <nav>
+      <button class="active" onclick="showPage('overview',this)">Overview</button>
+      <button onclick="showPage('users',this)">Users</button>
+      <button onclick="showPage('reports',this)">Reports</button>
+      <button onclick="showPage('bugs',this)">Bug Reports</button>
+      <button onclick="showPage('activity',this)">Activity</button>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1 id="heading">Dashboard Overview</h1>
+        <p class="muted">MasterCommerce Control Centre</p>
+      </div>
+      <span class="muted">ADMIN</span>
+    </header>
+
+    <section id="overview">
+      <div class="grid">
+        <div class="card"><small>Total users</small><div class="number" id="usersCount">—</div></div>
+        <div class="card"><small>Reports</small><div class="number" id="reportsCount">—</div></div>
+        <div class="card"><small>Bug reports</small><div class="number" id="bugsCount">—</div></div>
+        <div class="card"><small>Activity</small><div class="number" id="activityCount">—</div></div>
+      </div>
+    </section>
+
+    <section id="connection" class="card panel">
+      <h3>Connect to MasterCommerce</h3>
+      <p class="muted">Enter your Supabase project URL and public anon key.</p>
+      <input id="supabaseUrl" placeholder="Supabase project URL">
+      <input id="anonKey" placeholder="Supabase anon / publishable key">
+      <input id="token" placeholder="Your Supabase access token" type="password">
+      <button class="primary" onclick="connectAdmin()">Connect dashboard</button>
+      <div id="status" class="status muted">Not connected</div>
+    </section>
+
+    <section id="users" hidden class="card panel"><h3>Users</h3><div id="usersData">Connect to load users.</div></section>
+    <section id="reports" hidden class="card panel"><h3>Reports</h3><div id="reportsData">Connect to load reports.</div></section>
+    <section id="bugs" hidden class="card panel"><h3>Bug reports</h3><div id="bugsData">Connect to load bug reports.</div></section>
+    <section id="activity" hidden class="card panel"><h3>Activity</h3><div id="activityData">Connect to load activity.</div></section>
+  </main>
+</div>
+
+<script>
+const API = "https://mastercommerce-backend.vercel.app/api/admin";
+
+function showPage(page, button) {
+  ["overview","users","reports","bugs","activity"].forEach(id => {
+    document.getElementById(id).hidden = id !== page;
+  });
+  document.getElementById("heading").textContent =
+    page === "overview" ? "Dashboard Overview" :
+    page.charAt(0).toUpperCase() + page.slice(1);
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  button.classList.add("active");
+}
+
+async function connectAdmin() {
+  const url = document.getElementById("supabaseUrl").value.trim();
+  const key = document.getElementById("anonKey").value.trim();
+  const token = document.getElementById("token").value.trim();
+  const status = document.getElementById("status");
+
+  if (!url || !key || !token) {
+    status.textContent = "Please fill in all three fields.";
+    return;
+  }
+
+  status.textContent = "Connecting...";
+  try {
+    const response = await fetch(API, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": key,
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ action: "stats" })
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Connection failed (" + response.status + ")");
+    }
+
+    status.textContent = "Connected successfully.";
+    const stats = result.stats || result;
+    document.getElementById("usersCount").textContent = stats.users ?? "—";
+    document.getElementById("reportsCount").textContent = stats.reports ?? "—";
+    document.getElementById("bugsCount").textContent = stats.bugs ?? "—";
+    document.getElementById("activityCount").textContent = stats.activity ?? "—";
+    await loadSection("users", key, token);
+    await loadSection("reports", key, token);
+    await loadSection("bugs", key, token);
+    await loadSection("activity", key, token);
+  } catch (error) {
+    status.textContent = "Error: " + error.message;
+  }
+}
+
+async function loadSection(section, key, token) {
+  const response = await fetch(API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": key,
+      "Authorization": "Bearer " + token
+    },
+    body: JSON.stringify({ action: section })
+  });
+  const result = await response.json();
+  const target = document.getElementById(section + "Data");
+  if (!response.ok) {
+    target.textContent = result.error || "Could not load data.";
+    return;
+  }
+  target.textContent = JSON.stringify(result, null, 2);
+}
+</script>
+</body>
+</html>
